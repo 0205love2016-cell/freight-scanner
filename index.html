@@ -17,28 +17,12 @@
       flex-direction: column;
       align-items: center;
     }
-    .topbar {
-      width: 100%;
-      max-width: 500px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-    }
     .header {
       font-size: 21px;
       font-weight: 700;
       color: #1a73e8;
-    }
-    .btn-settings {
-      padding: 6px 12px;
-      font-size: 13px;
-      font-weight: 600;
-      border: 1px solid #dadce0;
-      border-radius: 6px;
-      background: #ffffff;
-      color: #3c4043;
-      cursor: pointer;
+      margin-bottom: 10px;
+      text-align: center;
     }
     .panel {
       width: 100%;
@@ -77,16 +61,6 @@
       opacity: 0.6;
       cursor: not-allowed;
     }
-    #settings-panel {
-      display: none;
-      font-size: 13px;
-    }
-    .field-label {
-      display: block;
-      font-weight: 600;
-      margin: 8px 0 4px;
-      color: #3c4043;
-    }
     .text-input {
       width: 100%;
       padding: 9px 10px;
@@ -96,27 +70,6 @@
       outline: none;
     }
     .text-input:focus {
-      border-color: #1a73e8;
-    }
-    .settings-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .btn-small {
-      flex: 1;
-      padding: 9px 10px;
-      font-size: 13px;
-      font-weight: 600;
-      border: 1px solid #dadce0;
-      border-radius: 8px;
-      background: #f8f9fa;
-      color: #3c4043;
-      cursor: pointer;
-    }
-    .btn-small-primary {
-      background: #1a73e8;
-      color: #ffffff;
       border-color: #1a73e8;
     }
     #scanner-shell {
@@ -273,22 +226,7 @@
   </style>
 </head>
 <body>
-  <div class="topbar">
-    <div class="header">掃碼分貨神器</div>
-    <button id="btn-toggle-settings" class="btn-settings" onclick="toggleSettingsPanel()">連線設定</button>
-  </div>
-
-  <div id="settings-panel" class="panel">
-    <label class="field-label" for="input-api-url">Apps Script Web App 網址</label>
-    <input id="input-api-url" class="text-input" type="url" placeholder="https://script.google.com/macros/s/.../exec">
-    <label class="field-label" for="input-api-token">API 驗證金鑰（須與後端 CONFIG.API_TOKEN 一致）</label>
-    <input id="input-api-token" class="text-input" type="text" placeholder="scan-2026-x9k4m7p2">
-    <div class="settings-actions">
-      <button class="btn-small btn-small-primary" onclick="saveSettings()">儲存並重整快取</button>
-      <button class="btn-small" onclick="testApiConnection()">測試連線</button>
-      <button class="btn-small" onclick="resetSettings()">恢復預設</button>
-    </div>
-  </div>
+  <div class="header">掃碼分貨神器</div>
 
   <div class="panel cache-bar">
     <span id="cache-status" class="cache-status">準備載入分頁索引...</span>
@@ -330,10 +268,8 @@
 
   <script>
     const APP_CONFIG = {
-      DEFAULT_API_URL: 'https://script.google.com/macros/s/AKfycbzL2HWQSPdcV1qLVjGMce6XgwyQ8aMyqJH_7LbE6Ud7qzcSW53KV1nl-0b57-KQBHM3/exec',
-      DEFAULT_API_TOKEN: 'scan-2026-x9k4m7p2',
-      STORAGE_KEY_API_URL: 'scanner_api_url_v1',
-      STORAGE_KEY_API_TOKEN: 'scanner_api_token_v1',
+      API_URL: 'https://script.google.com/macros/s/AKfycbzL2HWQSPdcV1qLVjGMce6XgwyQ8aMyqJH_7LbE6Ud7qzcSW53KV1nl-0b57-KQBHM3/exec',
+      API_TOKEN: 'scan-2026-x9k4m7p2',
       FALLBACK_QRCODE_CDN: 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js',
       MIN_FUZZY_LENGTH: 4,
       CACHE_TTL_MS: 5 * 60 * 1000,
@@ -359,7 +295,6 @@
     let lastScannedAt = 0;
 
     window.addEventListener('DOMContentLoaded', function() {
-      initSettingsInputs();
       bindManualInputEvents();
       bootApplication();
     });
@@ -378,99 +313,6 @@
         refreshBarcodeCache(false);
       }
     });
-
-    /**
-     * 讀取目前有效的 API 連線設定（優先讀取 localStorage，未設定時回退預設值）
-     * @returns {{ apiUrl: string, apiToken: string }} 連線設定物件
-     */
-    function getConnectionConfig() {
-      let apiUrl = APP_CONFIG.DEFAULT_API_URL;
-      let apiToken = APP_CONFIG.DEFAULT_API_TOKEN;
-      try {
-        const savedUrl = localStorage.getItem(APP_CONFIG.STORAGE_KEY_API_URL);
-        const savedToken = localStorage.getItem(APP_CONFIG.STORAGE_KEY_API_TOKEN);
-        if (savedUrl && savedUrl.trim()) apiUrl = savedUrl.trim();
-        if (savedToken && savedToken.trim()) apiToken = savedToken.trim();
-      } catch (e) {
-        // 忽略無痕或受限模式下的 localStorage 存取例外
-      }
-      return { apiUrl: apiUrl, apiToken: apiToken };
-    }
-
-    /**
-     * 將設定值回填至設定面板輸入框
-     */
-    function initSettingsInputs() {
-      const cfg = getConnectionConfig();
-      document.getElementById('input-api-url').value = cfg.apiUrl;
-      document.getElementById('input-api-token').value = cfg.apiToken;
-    }
-
-    /**
-     * 切換設定面板展開或收合狀態
-     */
-    function toggleSettingsPanel() {
-      const panel = document.getElementById('settings-panel');
-      const isHidden = panel.style.display === '' || panel.style.display === 'none';
-      panel.style.display = isHidden ? 'block' : 'none';
-    }
-
-    /**
-     * 儲存使用者修改的 API 網址與金鑰並重新載入快取
-     */
-    function saveSettings() {
-      const urlVal = document.getElementById('input-api-url').value.trim();
-      const tokenVal = document.getElementById('input-api-token').value.trim();
-      if (!urlVal) {
-        alert('請輸入有效的 Apps Script Web App 網址。');
-        return;
-      }
-      try {
-        localStorage.setItem(APP_CONFIG.STORAGE_KEY_API_URL, urlVal);
-        localStorage.setItem(APP_CONFIG.STORAGE_KEY_API_TOKEN, tokenVal);
-      } catch (e) {
-        alert('瀏覽器無法寫入本機設定，請確認未停用儲存空間。');
-        return;
-      }
-      document.getElementById('settings-panel').style.display = 'none';
-      refreshBarcodeCache(false);
-    }
-
-    /**
-     * 清除自訂設定並恢復程式內建預設值
-     */
-    function resetSettings() {
-      try {
-        localStorage.removeItem(APP_CONFIG.STORAGE_KEY_API_URL);
-        localStorage.removeItem(APP_CONFIG.STORAGE_KEY_API_TOKEN);
-      } catch (e) {
-        // 忽略清除例外
-      }
-      initSettingsInputs();
-      alert('已恢復預設連線設定。');
-      refreshBarcodeCache(false);
-    }
-
-    /**
-     * 測試與後端 Apps Script JSON API 的連線與金鑰驗證
-     */
-    async function testApiConnection() {
-      setCacheStatus('正在測試後端 API 連線...', true);
-      try {
-        const res = await apiGet({ action: 'ping' });
-        if (res && res.success) {
-          setCacheStatus('API 連線測試正常（' + getTimeLabel() + '）', false);
-          alert('連線成功！後端 API 與金鑰驗證均正常。');
-        } else {
-          const msg = (res && res.message) ? res.message : '未知錯誤';
-          setCacheStatus('連線測試失敗：' + msg, false);
-          alert('連線失敗：' + msg);
-        }
-      } catch (err) {
-        setCacheStatus('連線測試異常', false);
-        alert('連線異常：' + (err.message || err));
-      }
-    }
 
     /**
      * 綁定手動單號輸入框之 Enter 鍵查詢事件
@@ -583,18 +425,17 @@
      * @returns {Promise<Object>} JSON 回應物件
      */
     async function apiGet(params) {
-      const cfg = getConnectionConfig();
       const searchParams = new URLSearchParams();
       for (const key in params) {
         if (Object.prototype.hasOwnProperty.call(params, key) && params[key] !== undefined) {
           searchParams.set(key, String(params[key]));
         }
       }
-      searchParams.set('token', cfg.apiToken);
+      searchParams.set('token', APP_CONFIG.API_TOKEN);
       searchParams.set('_ts', String(Date.now()));
 
-      const separator = cfg.apiUrl.indexOf('?') === -1 ? '?' : '&';
-      const url = cfg.apiUrl + separator + searchParams.toString();
+      const separator = APP_CONFIG.API_URL.indexOf('?') === -1 ? '?' : '&';
+      const url = APP_CONFIG.API_URL + separator + searchParams.toString();
 
       const controller = new AbortController();
       const timerId = setTimeout(function() { controller.abort(); }, APP_CONFIG.REQUEST_TIMEOUT_MS);
@@ -622,14 +463,13 @@
      * @returns {Promise<Object>} JSON 回應物件
      */
     async function apiPost(bodyPayload) {
-      const cfg = getConnectionConfig();
-      const payloadWithToken = Object.assign({}, bodyPayload, { token: cfg.apiToken });
+      const payloadWithToken = Object.assign({}, bodyPayload, { token: APP_CONFIG.API_TOKEN });
 
       const controller = new AbortController();
       const timerId = setTimeout(function() { controller.abort(); }, APP_CONFIG.REQUEST_TIMEOUT_MS);
 
       try {
-        const response = await fetch(cfg.apiUrl, {
+        const response = await fetch(APP_CONFIG.API_URL, {
           method: 'POST',
           redirect: 'follow',
           headers: {
